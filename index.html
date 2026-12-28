@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07111f">
+<title>J.A.R.V.I.S.</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{color-scheme:dark;--bg:#07111f;--panel:#101e30;--line:#1d3853;--blue:#36b9ff;--muted:#9db2c8}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#102b46,var(--bg) 55%);color:#eef7ff;font:16px system-ui,-apple-system,sans-serif;min-height:100vh}
+header{padding:22px 18px 12px;text-align:center}header h1{margin:0;color:var(--blue);letter-spacing:5px;font-size:27px}header p{margin:6px 0;color:var(--muted);font-size:13px}
+main{max-width:760px;margin:auto;padding:10px 14px 30px}.panel{background:#0d1a2aee;border:1px solid var(--line);border-radius:18px;padding:14px;margin:12px 0;box-shadow:0 10px 35px #0005}
+.status{display:flex;gap:9px;align-items:center;color:#a9c4dc;font-size:13px}.dot{width:9px;height:9px;background:#42d392;border-radius:50%;box-shadow:0 0 12px #42d392}
+#chat{height:43vh;min-height:260px;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:4px}
+.msg{padding:11px 13px;border-radius:14px;max-width:90%;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.4}.bot{align-self:flex-start;background:#132c43;border:1px solid #244965}.user{align-self:flex-end;background:#07517c}
+textarea,input{width:100%;border:1px solid var(--line);background:#071421;color:white;border-radius:12px;padding:12px;font:inherit;outline:none}textarea{resize:vertical;min-height:54px;max-height:140px}
+button{border:0;border-radius:12px;padding:12px 14px;background:#087bb7;color:white;font-weight:650;font-size:14px}button.secondary{background:#18334c;border:1px solid #2b4c68}button:disabled{opacity:.5}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}.controls button{flex:1}.small{font-size:12px;color:var(--muted);line-height:1.45}
+details summary{cursor:pointer;color:#b9d9f0;font-weight:650;padding:4px 0}.field{margin:10px 0}.field label{display:block;font-size:13px;color:#b9d0e4;margin-bottom:6px}
+#send{min-width:90px}.compose{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}
+a{color:#6bcaff}
+@media(min-height:800px){#chat{height:48vh}}
+</style>
+</head>
+<body>
+<header><h1>J.A.R.V.I.S.</h1><p>ASISTENTE PERSONAL</p></header>
+<main>
+<section class="panel">
+ <div class="status"><span class="dot"></span><span id="status">Listo. Configura tu API Key para activar el cerebro.</span></div>
+</section>
+<section class="panel"><div id="chat" aria-live="polite"><div class="msg bot">Hola. Soy J.A.R.V.I.S. Guarda tu API Key en Ajustes para comenzar a conversar conmigo.</div></div>
+ <div class="compose"><textarea id="prompt" placeholder="Escribe tu mensaje..." rows="2"></textarea><button id="send">Enviar</button></div>
+ <div class="controls"><button class="secondary" id="mic">🎙️ Hablar</button><button class="secondary" id="speak">🔊 Leer respuesta</button><button class="secondary" id="clear">Borrar chat</button></div>
+</section>
+<section class="panel">
+ <details open><summary>⚙️ Ajustes del cerebro</summary>
+  <div class="field"><label for="apiKey">API Key de Google AI Studio</label><input id="apiKey" type="password" autocomplete="off" placeholder="Pega aquí tu API Key"></div>
+  <div class="controls"><button id="saveKey">Guardar clave</button><button class="secondary" id="forgetKey">Borrar clave</button></div>
+  <p class="small">La clave se guarda solamente en este navegador. No la compartas. Esta versión conecta directamente con Gemini; al ser una app web pública, una persona con acceso al navegador podría inspeccionar el uso de la clave. Para publicar la app para otras personas se necesita un servidor seguro.</p>
+ </details>
+</section>
+<section class="panel">
+ <details><summary>🧠 Memoria</summary>
+  <div class="field"><label for="memory">Recuerdos que J.A.R.V.I.S. debe tener presentes</label><textarea id="memory" rows="3" placeholder="Ejemplo: Prefiero que me responda en español."></textarea></div>
+  <div class="controls"><button id="saveMemory">Guardar memoria</button><button class="secondary" id="clearMemory">Borrar memoria</button></div>
+ </details>
+</section>
+<section class="panel">
+ <div class="controls"><button class="secondary" id="search">🔎 Buscar en internet</button><button class="secondary" id="images">🖼️ Buscar imágenes</button><button class="secondary" id="videos">▶️ Buscar videos</button></div>
+ <p class="small">Las búsquedas se abren en una pestaña aparte. La voz depende de la compatibilidad del navegador; en iPhone usa Safari.</p>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const KEY='jarvis_gemini_key_v2', MEM='jarvis_memory_v2', CHAT='jarvis_chat_v2';
+let lastAnswer='';
+function setStatus(t){$('status').textContent=t}
+function addMsg(text,who='bot'){const d=document.createElement('div');d.className='msg '+who;d.textContent=text;$('chat').appendChild(d);$('chat').scrollTop=$('chat').scrollHeight}
+function history(){try{return JSON.parse(localStorage.getItem(CHAT)||'[]')}catch{return []}}
+function saveChat(){const arr=[...$('chat').querySelectorAll('.msg')].slice(-30).map(x=>({text:x.textContent,who:x.classList.contains('user')?'user':'bot'}));localStorage.setItem(CHAT,JSON.stringify(arr))}
+function loadChat(){const arr=history();if(arr.length){$('chat').innerHTML='';arr.forEach(x=>addMsg(x.text,x.who))}}
+function getKey(){return localStorage.getItem(KEY)||''}
+async function askGemini(prompt){
+ const key=getKey(); if(!key) throw new Error('Primero guarda tu API Key en Ajustes.');
+ const model='gemini-3.8-flash';
+ const url=`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+ const memory=localStorage.getItem(MEM)||'';
+ const prior=history().slice(-12).map(x=>({role:x.who==='user'?'user':'model',parts:[{text:x.text}]}));
+ const contents=[...prior,{role:'user',parts:[{text:prompt}]}];
+ const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({system_instruction:{parts:[{text:'Eres J.A.R.V.I.S., un asistente útil, amable y claro. Responde siempre en español salvo que te pidan otro idioma. No inventes datos. Memoria autorizada del usuario: '+memory}]},contents})});
+ let data={};try{data=await response.json()}catch{}
+ if(!response.ok)throw new Error(data?.error?.message||`Error HTTP ${response.status}. Revisa la conexión y la API Key.`);
+ const answer=data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('').trim();
+ if(!answer)throw new Error('Gemini no devolvió texto. Revisa el límite de uso de tu API Key.');
+ return answer;
+}
+async function send(){
+ const p=$('prompt').value.trim();if(!p)return;
+ $('prompt').value='';addMsg(p,'user');saveChat();$('send').disabled=true;setStatus('J.A.R.V.I.S. está pensando...');
+ try{lastAnswer=await askGemini(p);addMsg(lastAnswer,'bot');saveChat();setStatus('Conectado con Gemini.')}
+ catch(e){addMsg('No pude conectarme: '+e.message,'bot');setStatus('No se pudo conectar.')}
+ finally{$('send').disabled=false}
+}
+$('send').addEventListener('click',send);
+$('prompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
+$('saveKey').onclick=()=>{const k=$('apiKey').value.trim();if(!k){setStatus('Pega primero tu API Key.');return}localStorage.setItem(KEY,k);$('apiKey').value='';setStatus('API Key guardada en este navegador.');};
+$('forgetKey').onclick=()=>{localStorage.removeItem(KEY);$('apiKey').value='';setStatus('API Key borrada de este navegador.');};
+$('saveMemory').onclick=()=>{localStorage.setItem(MEM,$('memory').value.trim());setStatus('Memoria guardada.');};
+$('clearMemory').onclick=()=>{localStorage.removeItem(MEM);$('memory').value='';setStatus('Memoria borrada.');};
+$('memory').value=localStorage.getItem(MEM)||'';
+$('clear').onclick=()=>{$('chat').innerHTML='';localStorage.removeItem(CHAT);lastAnswer='';addMsg('Chat limpio. ¿En qué te ayudo?');};
+$('speak').onclick=()=>{const t=lastAnswer||'Todavía no tengo una respuesta para leer.';if(!('speechSynthesis'in window)){setStatus('Este navegador no admite lectura de voz.');return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='es-MX';speechSynthesis.speak(u)};
+$('mic').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){setStatus('El dictado no está disponible aquí. Usa el micrófono del teclado del iPhone.');return}const r=new SR();r.lang='es-MX';r.onstart=()=>setStatus('Te escucho...');r.onresult=e=>{$('prompt').value=e.results[0][0].transcript;setStatus('Listo para enviar.')};r.onerror=()=>setStatus('No pude usar el micrófono. Revisa los permisos.');r.start()};
+$('search').onclick=()=>{const q=$('prompt').value.trim()||lastAnswer; if(q)window.open('https://duckduckgo.com/?q='+encodeURIComponent(q),'_blank')};
+$('images').onclick=()=>{const q=$('prompt').value.trim()||'imágenes';window.open('https://www.bing.com/images/search?q='+encodeURIComponent(q),'_blank')};
+$('videos').onclick=()=>{const q=$('prompt').value.trim()||'videos';window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(q),'_blank')};
+loadChat();
+if(getKey())setStatus('API Key guardada. Puedes conversar.');
+if('serviceWorker'in navigator && location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body></html>
